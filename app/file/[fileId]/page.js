@@ -4,7 +4,8 @@ import { canModerate, requireSpace, requireUser } from "@/lib/auth";
 import { folderPath, formatBytes, getFolder, timeAgo } from "@/lib/data";
 import { downloadUrl, imageUrl, previewUrl } from "@/lib/drive";
 import { db } from "@/lib/supabase/server";
-import { addComment, deleteComment, deleteFile } from "@/app/actions";
+import { addComment, deleteComment } from "@/app/actions";
+import DeleteFileButton from "@/components/DeleteFileButton";
 import Page from "@/components/Page";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import StatusChip from "@/components/StatusChip";
@@ -62,10 +63,7 @@ export default async function FilePage({ params }) {
             <a href={file.url} className="btn-primary" target="_blank" rel="noreferrer"><ExternalLink size={16} /> Open link</a>
           )}
           {(moderator || file.uploader_id === user.id) && (
-            <form action={deleteFile}>
-              <input type="hidden" name="fileId" value={file.id} />
-              <button className="btn-danger" aria-label="Delete file"><Trash2 size={16} /></button>
-            </form>
+            <DeleteFileButton fileId={file.id} name={file.name} />
           )}
         </div>
       </div>
