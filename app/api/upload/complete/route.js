@@ -4,6 +4,7 @@ import { getUser } from "@/lib/auth";
 import { folderPath, getFolder } from "@/lib/data";
 import { deleteDriveFile, downloadBytes, fileMeta, shareByLink } from "@/lib/drive";
 import { checkUpload } from "@/lib/gemini";
+import { UNSORTED, folderChoices } from "@/lib/folders";
 import { db } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
@@ -28,12 +29,21 @@ export async function POST(request) {
   const folder = await getFolder(file.folder_id);
   const path = (await folderPath(folder)).map((f) => f.name).join(" / ");
   const bytes = Number(meta.size) <= 15 * 1024 * 1024 ? await downloadBytes(driveFileId) : null;
-  const result = await checkUpload({ name: file.name, description: file.description, mimeType: meta.mimeType, folderPath: path, bytes });
+  // Files dropped into the grade's Unsorted folder get a folder suggestion too.
+  const sorting = folder.name === UNSORTED && !folder.parent_id;
+  const choices = sorting ? await folderChoices(file.space_id) : null;
+  const result = await checkUpload({ name: file.name, description: file.description, mimeType: meta.mimeType, folderPath: sorting ? "(not sorted yet)" : path, bytes, folderChoices: choices });
 
+  // Confident picks are filed straight away; otherwise the uploader chooses.
+  const sure = sorting && result.folder && result.folder.confidence >= 0.75 && result.status !== "rejected";
   await db()
     .from("files")
-    .update({ drive_file_id: driveFileId, status: result.status, ai_verdict: result.verdict, extracted_text: result.excerpt || null })
+    .update({ drive_file_id: driveFileId, status: result.status, ai_verdict: result.verdict, extracted_text: result.excerpt || null, ...(sure ? { folder_id: result.folder.id } : {}) })
     .eq("id", file.id);
-  revalidatePath(`/c/${file.space_id}/f/${file.folder_id}`);
-  return NextResponse.json({ status: result.status, reason: result.verdict?.reason || "" });
+  revalidatePath(`/c/${file.space_id}`, "layout");
+  return NextResponse.json({
+    status: result.status,
+    reason: result.verdict?.reason || "",
+    ...(sorting ? { filed: Boolean(sure), suggestion: result.folder ? { id: result.folder.id, path: result.folder.path } : null } : {}),
+  });
 }
