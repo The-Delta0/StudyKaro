@@ -18,7 +18,8 @@ function Section({ icon: Icon, title, children, empty }) {
   );
 }
 
-export default async function Home() {
+export default async function Home({ searchParams }) {
+  const { grade: gradeParam } = await searchParams;
   const user = await requireUser("/");
   const spaceIds = await mySpaceIds(user);
   const firstName = (user.name || "").split(" ")[0] || "there";
@@ -47,16 +48,30 @@ export default async function Home() {
       </h1>
       <p className="mt-2 text-ink-soft">Pick up where you left off, or browse any grade.</p>
 
-      {!user.grade && grades.length > 0 && (
+      {(!user.grade || gradeParam === "change") && grades.length > 0 && (
         <form action={setMyGrade} className="card mt-8 flex flex-wrap items-center gap-2 p-4">
           <span className="mr-2 font-hand text-2xl">Which grade are you in?</span>
           {grades.map((g) => (
-            <button key={g.id} name="grade" value={g.grade} className="btn-ghost">{g.grade}</button>
+            <button key={g.id} name="grade" value={g.grade} className={g.grade === user.grade ? "btn-primary" : "btn-ghost"}>{g.grade}</button>
           ))}
+          {user.grade && <Link href="/" className="ml-auto text-sm text-ink-soft underline">Cancel</Link>}
         </form>
       )}
 
-      <Section icon={GraduationCap} title="Grades" empty="No grades set up yet.">
+      <Section
+        icon={GraduationCap}
+        title={
+          <>
+            Grades
+            {mine && gradeParam !== "change" && (
+              <span className="ml-3 font-sans text-sm font-normal text-ink-soft">
+                You're in {mine.name} · <Link href="/?grade=change" className="text-ballpoint underline">change</Link>
+              </span>
+            )}
+          </>
+        }
+        empty="No grades set up yet."
+      >
         {grades.length ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {grades.map((g) => (

@@ -30,8 +30,11 @@ export async function setMyGrade(formData) {
   const user = await requireUser("/");
   const grade = Number(formData.get("grade"));
   if (![9, 10, 11, 12].includes(grade)) return;
-  await db().from("profiles").update({ grade }).eq("id", user.id);
+  const { error } = await db().from("profiles").update({ grade }).eq("id", user.id);
+  if (error) throw new Error(`Couldn't save your grade — ${error.message}`);
   revalidatePath("/");
+  const { data: space } = await db().from("spaces").select("id").eq("grade", grade).maybeSingle();
+  redirect(space ? `/c/${space.id}` : "/");
 }
 
 /* ---------- Folders ---------- */
@@ -196,6 +199,20 @@ export async function adminUpdateSpace(formData) {
     if (name) await db().from("spaces").update({ name }).eq("id", id);
   }
   revalidatePath("/admin/classes");
+}
+
+// Deletes a class/grade with all its folders, files and memberships, and its Google Drive folder.
+// The admin has to type the class name to confirm.
+export async function adminDeleteSpace(formData) {
+  await requireAdmin();
+  const id = formData.get("spaceId");
+  const { data: space } = await db().from("spaces").select("*").eq("id", id).maybeSingle();
+  if (!space) return;
+  if (clean(formData.get("confirm"), 60).toLowerCase() !== space.name.trim().toLowerCase()) throw new Error("Type the class name exactly to delete it.");
+  if (space.drive_folder_id) await deleteDriveFile(space.drive_folder_id);
+  const { error } = await db().from("spaces").delete().eq("id", id);
+  if (error) throw new Error(`Couldn't delete — ${error.message}`);
+  revalidatePath("/", "layout");
 }
 
 // Create "<Subject> → <Term> → Chapter 1…N" for every subject in one go.
