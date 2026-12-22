@@ -26,6 +26,14 @@ export async function joinSpace(code) {
   redirect(`/c/${space.id}`);
 }
 
+export async function setMyGrade(formData) {
+  const user = await requireUser("/");
+  const grade = Number(formData.get("grade"));
+  if (![9, 10, 11, 12].includes(grade)) return;
+  await db().from("profiles").update({ grade }).eq("id", user.id);
+  revalidatePath("/");
+}
+
 /* ---------- Folders ---------- */
 
 export async function createFolder(formData) {
