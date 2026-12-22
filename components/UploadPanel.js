@@ -62,7 +62,7 @@ function detectSkew(img) {
   return best;
 }
 
-async function cleanUpPhoto(file, { rotation, straighten, scan }) {
+export async function cleanUpPhoto(file, { rotation, straighten, scan }) {
   const { img, url } = await loadImage(file);
   const skew = straighten ? detectSkew(img) : 0;
   const maxSide = 2400;
@@ -122,7 +122,7 @@ async function cleanUpPhoto(file, { rotation, straighten, scan }) {
 
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.heic,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt";
 
-function uploadToDrive(url, file, onProgress) {
+export function uploadToDrive(url, file, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
