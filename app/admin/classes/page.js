@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/supabase/server";
 import { adminApplyTemplate, adminCreateSpace, adminUpdateSpace } from "@/app/actions";
 import CopyButton from "@/components/CopyButton";
+import DeleteClass from "@/components/DeleteClass";
 import AdminShell, { pendingCount } from "../AdminShell";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export default async function Classes() {
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") || "https"}://${h.get("host")}`;
   const [{ data: spaces }, pending] = await Promise.all([
-    db().from("spaces").select("*, memberships(count)").order("created_at"),
+    db().from("spaces").select("*, memberships(count)").order("grade", { nullsFirst: false }).order("created_at"),
     pendingCount(db),
   ]);
 
@@ -31,7 +32,10 @@ export default async function Classes() {
               return (
                 <li key={s.id} className="card p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-display text-lg">{s.name}</p>
+                    <p className="font-display text-lg">
+                      {s.name}
+                      {s.is_public && <span className="ml-2 align-middle font-sans text-xs text-emerald-600">open to every student</span>}
+                    </p>
                     <span className="text-xs text-ink-soft">{s.memberships?.[0]?.count ?? 0} members</span>
                   </div>
                   <div className="mt-3 flex items-center gap-2">
@@ -50,6 +54,7 @@ export default async function Classes() {
                       </form>
                     ))}
                   </div>
+                  <DeleteClass spaceId={s.id} name={s.name} />
                 </li>
               );
             })}
