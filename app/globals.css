@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * StudyKaro look: a desk of real stationery. Warm paper, ink, a red marking pen, a yellow
+ * highlighter, manila folders and sticky notes. Dark mode is the same desk under a lamp.
+ * Colours are RGB triplets so Tailwind opacity modifiers work.
+ */
+:root {
+  --paper: 244 239 228;
+  --card: 255 253 247;
+  --ink: 33 31 27;
+  --ink-soft: 110 103 90;
+  --line: 221 212 194;
+  --pen: 196 62 40;
+  --hi: 255 214 64;
+  --ballpoint: 38 74 186;
+  --sticky: 255 238 150;
+  --leaf: 46 125 80;
+  color-scheme: light;
+}
+.dark {
+  --paper: 22 20 16;
+  --card: 32 29 24;
+  --ink: 236 229 214;
+  --ink-soft: 162 152 134;
+  --line: 58 53 45;
+  --pen: 236 116 88;
+  --hi: 222 185 52;
+  --ballpoint: 143 169 255;
+  --sticky: 92 80 34;
+  --leaf: 120 196 146;
+  color-scheme: dark;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-paper font-sans text-[15px] text-ink antialiased;
+    /* faint dot grid, like a bullet-journal page */
+    background-image: radial-gradient(rgb(var(--ink) / 0.07) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+  }
+  h1, h2, h3 { @apply font-display font-normal; }
+  ::selection { background: rgb(var(--hi) / 0.6); color: rgb(var(--ink)); }
+  :focus-visible { outline: 2px dashed rgb(var(--ballpoint)); outline-offset: 3px; }
+  a { text-underline-offset: 3px; }
+  .grid > * { min-width: 0; }
+}
+
+@layer components {
+  .card {
+    @apply rounded-md border border-line bg-card;
+    box-shadow: 0 1px 0 rgb(var(--line)), 0 2px 0 rgb(var(--ink) / 0.04);
+  }
+  .btn {
+    @apply inline-flex min-h-[42px] select-none items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-transform active:translate-y-px disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-ink text-paper hover:-translate-y-px;
+    box-shadow: 0 2px 0 rgb(var(--pen));
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-card text-ink hover:border-ink/40;
+  }
+  .btn-danger {
+    @apply btn border border-pen/50 bg-card text-pen hover:bg-pen/10;
+  }
+  .input {
+    @apply min-h-[42px] w-full rounded-md border border-line bg-card px-3 text-[16px] text-ink outline-none placeholder:text-ink-soft/70 focus:border-ink/60 sm:text-sm;
+  }
+  .label { @apply font-mono text-[11px] uppercase tracking-wide text-ink-soft; }
+  .meta { @apply font-mono text-[11.5px] text-ink-soft; }
+  .section-title { @apply font-display text-lg; }
+
+  /* yellow highlighter swipe behind a word */
+  .marker {
+    background: linear-gradient(100deg, transparent 2%, rgb(var(--hi) / 0.75) 4%, rgb(var(--hi) / 0.6) 94%, transparent 98%) 0 62% / 100% 52% no-repeat;
+    padding: 0 0.12em;
+  }
+  .dark .marker {
+    color: rgb(22 20 16);
+    background-image: linear-gradient(100deg, transparent 2%, rgb(var(--hi) / 0.95) 4%, rgb(var(--hi) / 0.9) 94%, transparent 98%);
+  }
+
+  /* rubber stamps for upload status */
+  .stamp {
+    @apply inline-block rounded-[3px] border-2 px-1.5 py-px font-mono text-[10px] font-semibold uppercase leading-4 tracking-[0.12em];
+    transform: rotate(-3deg);
+  }
+  .stamp-amber { color: #b7791f; border-color: #b7791f; }
+  .stamp-red { color: rgb(var(--pen)); border-color: rgb(var(--pen)); }
+  .stamp-green { color: rgb(var(--leaf)); border-color: rgb(var(--leaf)); }
+  .stamp-grey { color: rgb(var(--ink-soft)); border-color: rgb(var(--ink-soft)); }
+
+  /* sticky notes for requests */
+  .sticky-note {
+    @apply relative rounded-[2px] bg-sticky p-4 text-ink;
+    box-shadow: 0 1px 1px rgb(0 0 0 / 0.08), 0 8px 14px -10px rgb(0 0 0 / 0.35);
+  }
+  .sticky-note::before {
+    content: "";
+    @apply absolute left-1/2 top-[-9px] h-[18px] w-16 -translate-x-1/2 rotate-[-2deg];
+    background: rgb(var(--card) / 0.55);
+    border: 1px solid rgb(var(--ink) / 0.06);
+  }
+
+  /* manila-style folders with a tab */
+  .folder {
+    @apply relative block rounded-md rounded-tl-none border px-4 pb-4 pt-5 transition-transform hover:-translate-y-0.5;
+    background: var(--folder-bg);
+    border-color: var(--folder-edge);
+  }
+  .folder::before {
+    content: "";
+    @apply absolute -top-[11px] left-[-1px] h-3 w-24 rounded-t-md border border-b-0;
+    background: var(--folder-bg);
+    border-color: var(--folder-edge);
+  }
+
+  /* notebook rows */
+  .ruled > * + * { border-top: 1px dashed rgb(var(--line)); }
+}
+
+.dark [data-folder] {
+  --folder-bg: var(--folder-bg-dark) !important;
+  --folder-edge: var(--folder-edge-dark) !important;
+}

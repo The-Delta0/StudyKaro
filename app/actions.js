@@ -1,0 +1,252 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { canModerate, requireAdmin, requireSpace, requireUser, spaceRole } from "@/lib/auth";
+import { deleteDriveFile, spaceFolderId } from "@/lib/drive";
+import { getFolder } from "@/lib/data";
+import { db } from "@/lib/supabase/server";
+
+const clean = (value, max = 120) => String(value || "").trim().replace(/\s+/g, " ").slice(0, max);
+
+async function fileWithAccess(user, fileId) {
+  const { data: file } = await db().from("files").select("*").eq("id", fileId).maybeSingle();
+  if (!file) throw new Error("File not found");
+  const role = await requireSpace(user, file.space_id);
+  return { file, role };
+}
+
+/* ---------- Classes & joining ---------- */
+
+export async function joinSpace(code) {
+  const user = await requireUser(`/join/${code}`);
+  const { data: space } = await db().from("spaces").select("*").eq("invite_code", code).maybeSingle();
+  if (!space || !space.invite_active) throw new Error("This invite link is no longer active.");
+  await db().from("memberships").upsert({ space_id: space.id, user_id: user.id }, { onConflict: "space_id,user_id", ignoreDuplicates: true });
+  redirect(`/c/${space.id}`);
+}
+
+/* ---------- Folders ---------- */
+
+export async function createFolder(formData) {
+  const user = await requireUser();
+  const spaceId = formData.get("spaceId");
+  const parentId = formData.get("parentId") || null;
+  const name = clean(formData.get("name"), 80);
+  if (!name) return;
+  await requireSpace(user, spaceId);
+  if (parentId) {
+    const parent = await getFolder(parentId);
+    if (!parent || parent.space_id !== spaceId) throw new Error("Folder not found");
+  }
+  await db().from("folders").insert({ space_id: spaceId, parent_id: parentId, name, created_by: user.id });
+  revalidatePath(parentId ? `/c/${spaceId}/f/${parentId}` : `/c/${spaceId}`);
+}
+
+export async function renameFolder(formData) {
+  const user = await requireUser();
+  const folder = await getFolder(formData.get("folderId"));
+  if (!folder) return;
+  const role = await requireSpace(user, folder.space_id);
+  if (!canModerate(role) && folder.created_by !== user.id) throw new Error("Only the creator or a moderator can rename this folder.");
+  const name = clean(formData.get("name"), 80);
+  if (name) await db().from("folders").update({ name }).eq("id", folder.id);
+  revalidatePath(`/c/${folder.space_id}`, "layout");
+}
+
+export async function deleteFolder(formData) {
+  const user = await requireUser();
+  const folder = await getFolder(formData.get("folderId"));
+  if (!folder) return;
+  const role = await requireSpace(user, folder.space_id);
+  if (!canModerate(role)) throw new Error("Only moderators can delete folders.");
+  const ids = [folder.id];
+  for (let i = 0; i < ids.length; i++) {
+    const { data } = await db().from("folders").select("id").eq("parent_id", ids[i]);
+    (data || []).forEach((f) => ids.push(f.id));
+  }
+  const { data: files } = await db().from("files").select("drive_file_id").in("folder_id", ids);
+  await Promise.all((files || []).filter((f) => f.drive_file_id).map((f) => deleteDriveFile(f.drive_file_id)));
+  await db().from("folders").delete().eq("id", folder.id);
+  redirect(folder.parent_id ? `/c/${folder.space_id}/f/${folder.parent_id}` : `/c/${folder.space_id}`);
+}
+
+export async function toggleFavourite(folderId) {
+  const user = await requireUser();
+  const folder = await getFolder(folderId);
+  if (!folder) return;
+  await requireSpace(user, folder.space_id);
+  const { data } = await db().from("favourites").select("folder_id").eq("user_id", user.id).eq("folder_id", folderId).maybeSingle();
+  if (data) await db().from("favourites").delete().eq("user_id", user.id).eq("folder_id", folderId);
+  else await db().from("favourites").insert({ user_id: user.id, folder_id: folderId });
+  revalidatePath("/", "layout");
+}
+
+/* ---------- Files ---------- */
+
+export async function toggleVote(fileId) {
+  const user = await requireUser();
+  await fileWithAccess(user, fileId);
+  const { data } = await db().from("votes").select("file_id").eq("file_id", fileId).eq("user_id", user.id).maybeSingle();
+  if (data) await db().from("votes").delete().eq("file_id", fileId).eq("user_id", user.id);
+  else await db().from("votes").insert({ file_id: fileId, user_id: user.id });
+  revalidatePath(`/file/${fileId}`);
+}
+
+export async function deleteFile(formData) {
+  const user = await requireUser();
+  const { file, role } = await fileWithAccess(user, formData.get("fileId"));
+  if (!canModerate(role) && file.uploader_id !== user.id) throw new Error("You can only delete your own uploads.");
+  if (file.drive_file_id) await deleteDriveFile(file.drive_file_id);
+  await db().from("files").delete().eq("id", file.id);
+  redirect(`/c/${file.space_id}/f/${file.folder_id}`);
+}
+
+export async function addComment(formData) {
+  const user = await requireUser();
+  const { file } = await fileWithAccess(user, formData.get("fileId"));
+  const body = clean(formData.get("body"), 1000);
+  if (!body) return;
+  await db().from("comments").insert({ file_id: file.id, user_id: user.id, body });
+  revalidatePath(`/file/${file.id}`);
+}
+
+export async function deleteComment(formData) {
+  const user = await requireUser();
+  const { data: comment } = await db().from("comments").select("*, files(space_id)").eq("id", formData.get("commentId")).maybeSingle();
+  if (!comment) return;
+  const role = await spaceRole(user, comment.files.space_id);
+  if (comment.user_id !== user.id && !canModerate(role)) throw new Error("Not allowed");
+  await db().from("comments").delete().eq("id", comment.id);
+  revalidatePath(`/file/${comment.file_id}`);
+}
+
+/* ---------- Requests ---------- */
+
+export async function addRequest(formData) {
+  const user = await requireUser();
+  const folder = await getFolder(formData.get("folderId"));
+  if (!folder) return;
+  await requireSpace(user, folder.space_id);
+  const body = clean(formData.get("body"), 500);
+  if (!body) return;
+  await db().from("requests").insert({ folder_id: folder.id, user_id: user.id, body });
+  revalidatePath(`/c/${folder.space_id}/f/${folder.id}`);
+}
+
+export async function replyToRequest(formData) {
+  const user = await requireUser();
+  const { data: request } = await db().from("requests").select("*, folders(space_id)").eq("id", formData.get("requestId")).maybeSingle();
+  if (!request) return;
+  await requireSpace(user, request.folders.space_id);
+  const body = clean(formData.get("body"), 500);
+  if (!body) return;
+  await db().from("request_replies").insert({ request_id: request.id, user_id: user.id, body });
+  revalidatePath(`/c/${request.folders.space_id}/f/${request.folder_id}`);
+}
+
+export async function resolveRequest(formData) {
+  const user = await requireUser();
+  const { data: request } = await db().from("requests").select("*, folders(space_id)").eq("id", formData.get("requestId")).maybeSingle();
+  if (!request) return;
+  const role = await requireSpace(user, request.folders.space_id);
+  if (request.user_id !== user.id && !canModerate(role)) throw new Error("Not allowed");
+  await db().from("requests").update({ resolved: !request.resolved }).eq("id", request.id);
+  revalidatePath(`/c/${request.folders.space_id}/f/${request.folder_id}`);
+}
+
+/* ---------- Admin ---------- */
+
+export async function adminCreateSpace(formData) {
+  const admin = await requireAdmin();
+  const name = clean(formData.get("name"), 60);
+  if (!name) return;
+  const { data: space } = await db().from("spaces").insert({ name, created_by: admin.id }).select().single();
+  await db().from("memberships").upsert({ space_id: space.id, user_id: admin.id, role: "moderator" });
+  try {
+    await spaceFolderId(space);
+  } catch {
+    // Drive folder is created lazily on the first upload if Drive isn't set up yet.
+  }
+  revalidatePath("/admin/classes");
+}
+
+export async function adminUpdateSpace(formData) {
+  await requireAdmin();
+  const id = formData.get("spaceId");
+  const action = formData.get("action");
+  if (action === "toggle-invite") {
+    const { data } = await db().from("spaces").select("invite_active").eq("id", id).single();
+    await db().from("spaces").update({ invite_active: !data.invite_active }).eq("id", id);
+  }
+  if (action === "new-code") {
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => b.toString(16).padStart(2, "0")).join("");
+    await db().from("spaces").update({ invite_code: code }).eq("id", id);
+  }
+  if (action === "rename") {
+    const name = clean(formData.get("name"), 60);
+    if (name) await db().from("spaces").update({ name }).eq("id", id);
+  }
+  revalidatePath("/admin/classes");
+}
+
+// Create "<Subject> → <Term> → Chapter 1…N" for every subject in one go.
+export async function adminApplyTemplate(formData) {
+  const admin = await requireAdmin();
+  const spaceId = formData.get("spaceId");
+  const term = clean(formData.get("term"), 40);
+  const chapters = Math.min(40, Math.max(0, Number(formData.get("chapters")) || 0));
+  const subjects = String(formData.get("subjects") || "")
+    .split(/[,\n]/)
+    .map((s) => clean(s, 60))
+    .filter(Boolean);
+  if (!spaceId || !term || subjects.length === 0) return;
+
+  const { data: existingRoots } = await db().from("folders").select("id, name").eq("space_id", spaceId).is("parent_id", null);
+  for (const subject of subjects) {
+    let subjectFolder = (existingRoots || []).find((f) => f.name.toLowerCase() === subject.toLowerCase());
+    if (!subjectFolder) {
+      const { data } = await db().from("folders").insert({ space_id: spaceId, name: subject, created_by: admin.id }).select().single();
+      subjectFolder = data;
+    }
+    const { data: termFolder } = await db()
+      .from("folders")
+      .insert({ space_id: spaceId, parent_id: subjectFolder.id, name: term, created_by: admin.id })
+      .select()
+      .single();
+    if (chapters > 0) {
+      const rows = Array.from({ length: chapters }, (_, i) => ({ space_id: spaceId, parent_id: termFolder.id, name: `Chapter ${i + 1}`, created_by: admin.id }));
+      await db().from("folders").insert(rows);
+    }
+  }
+  revalidatePath("/admin/classes");
+  revalidatePath(`/c/${spaceId}`);
+}
+
+export async function adminReview(formData) {
+  await requireAdmin();
+  const fileId = formData.get("fileId");
+  const action = formData.get("action");
+  if (action === "approve") await db().from("files").update({ status: "approved" }).eq("id", fileId);
+  if (action === "reject") await db().from("files").update({ status: "rejected" }).eq("id", fileId);
+  if (action === "delete") {
+    const { data: file } = await db().from("files").select("drive_file_id").eq("id", fileId).maybeSingle();
+    if (file && file.drive_file_id) await deleteDriveFile(file.drive_file_id);
+    await db().from("files").delete().eq("id", fileId);
+  }
+  revalidatePath("/admin", "layout");
+}
+
+export async function adminUpdateUser(formData) {
+  const admin = await requireAdmin();
+  const userId = formData.get("userId");
+  const action = formData.get("action");
+  if (userId === admin.id && action === "ban") throw new Error("You can't ban yourself.");
+  if (action === "ban" || action === "unban") await db().from("profiles").update({ banned: action === "ban" }).eq("id", userId);
+  if (action === "role") {
+    const role = formData.get("role") === "moderator" ? "moderator" : "member";
+    await db().from("memberships").update({ role }).eq("user_id", userId).eq("space_id", formData.get("spaceId"));
+  }
+  if (action === "remove") await db().from("memberships").delete().eq("user_id", userId).eq("space_id", formData.get("spaceId"));
+  revalidatePath("/admin/users");
+}
