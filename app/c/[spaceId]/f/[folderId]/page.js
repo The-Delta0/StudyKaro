@@ -8,6 +8,7 @@ import Page from "@/components/Page";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import FolderCard from "@/components/FolderCard";
 import FileRow from "@/components/FileRow";
+import DeleteFileButton from "@/components/DeleteFileButton";
 import NewFolder from "@/components/NewFolder";
 import FavouriteButton from "@/components/FavouriteButton";
 import UploadPanel from "@/components/UploadPanel";
@@ -78,7 +79,10 @@ export default async function FolderPage({ params, searchParams }) {
           {files.length ? (
             <div className="card ruled overflow-hidden">
               {files.map((f) => (
-                <FileRow key={f.id} file={f} best={f.id === best} />
+                <div key={f.id} className="flex items-center">
+                  <div className="min-w-0 flex-1"><FileRow file={f} best={f.id === best} /></div>
+                  {(moderator || f.uploader_id === user.id) && <DeleteFileButton fileId={f.id} name={f.name} compact />}
+                </div>
               ))}
             </div>
           ) : (
