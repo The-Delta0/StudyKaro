@@ -17,8 +17,8 @@ export default async function SearchPage({ searchParams }) {
   if (query && spaceIds.length) {
     const safe = query.replace(/[%_,()]/g, " ");
     const [byText, byName, folderHits] = await Promise.all([
-      db().from("files").select("*, profiles(name), folders(name)").in("space_id", spaceIds).eq("status", "approved").textSearch("search", query, { type: "websearch", config: "english" }).limit(40),
-      db().from("files").select("*, profiles(name), folders(name)").in("space_id", spaceIds).eq("status", "approved").ilike("name", `%${safe}%`).limit(20),
+      db().from("files").select("*, profiles!uploader_id(name), folders(name)").in("space_id", spaceIds).eq("status", "approved").textSearch("search", query, { type: "websearch", config: "english" }).limit(40),
+      db().from("files").select("*, profiles!uploader_id(name), folders(name)").in("space_id", spaceIds).eq("status", "approved").ilike("name", `%${safe}%`).limit(20),
       db().from("folders").select("id, name, space_id").in("space_id", spaceIds).ilike("name", `%${safe}%`).limit(12),
     ]);
     const seen = new Set();

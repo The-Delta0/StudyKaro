@@ -14,7 +14,7 @@ export default async function Review({ searchParams }) {
   const user = await requireAdmin();
   const status = show === "rejected" ? "rejected" : "pending";
   const [{ data: files }, pending] = await Promise.all([
-    db().from("files").select("*, profiles(name, email), spaces(name), folders(name)").eq("status", status).order("created_at", { ascending: false }).limit(100),
+    db().from("files").select("*, profiles!uploader_id(name, email), spaces(name), folders(name)").eq("status", status).order("created_at", { ascending: false }).limit(100),
     pendingCount(db),
   ]);
   return (

@@ -26,7 +26,7 @@ export default async function Home() {
     db().from("spaces").select("id, name, memberships(count)").in("id", spaceIds.length ? spaceIds : ["00000000-0000-0000-0000-000000000000"]).order("name"),
     db().from("favourites").select("folder_id, folders(id, name, space_id, parent_id)").eq("user_id", user.id).order("created_at", { ascending: false }),
     spaceIds.length
-      ? db().from("files").select("*, profiles(name), folders(name)").in("space_id", spaceIds).eq("status", "approved").order("created_at", { ascending: false }).limit(8)
+      ? db().from("files").select("*, profiles!uploader_id(name), folders(name)").in("space_id", spaceIds).eq("status", "approved").order("created_at", { ascending: false }).limit(8)
       : { data: [] },
     db().from("file_views").select("viewed_at, files(*, folders(name))").eq("user_id", user.id).order("viewed_at", { ascending: false }).limit(6),
   ]);

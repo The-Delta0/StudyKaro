@@ -22,7 +22,7 @@ export default async function AdminOverview() {
   const [{ count: users }, { count: spaces }, { data: files }, pending] = await Promise.all([
     db().from("profiles").select("id", { count: "exact", head: true }),
     db().from("spaces").select("id", { count: "exact", head: true }),
-    db().from("files").select("size_bytes, status, created_at, uploader_id, profiles(name)").neq("status", "uploading"),
+    db().from("files").select("size_bytes, status, created_at, uploader_id, profiles!uploader_id(name)").neq("status", "uploading"),
     pendingCount(db),
   ]);
   const all = files || [];

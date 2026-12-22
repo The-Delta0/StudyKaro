@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function FilePage({ params }) {
   const { fileId } = await params;
   const user = await requireUser(`/file/${fileId}`);
-  const { data: file } = await db().from("files").select("*, profiles(name)").eq("id", fileId).maybeSingle();
+  const { data: file } = await db().from("files").select("*, profiles!uploader_id(name)").eq("id", fileId).maybeSingle();
   if (!file) notFound();
   const role = await requireSpace(user, file.space_id);
   const moderator = canModerate(role);
@@ -25,7 +25,7 @@ export default async function FilePage({ params }) {
   const [path, { data: space }, { data: comments }, { data: myVote }] = await Promise.all([
     folderPath(folder),
     db().from("spaces").select("name").eq("id", file.space_id).single(),
-    db().from("comments").select("*, profiles(name, avatar_url)").eq("file_id", fileId).order("created_at"),
+    db().from("comments").select("*, profiles!user_id(name, avatar_url)").eq("file_id", fileId).order("created_at"),
     db().from("votes").select("file_id").eq("file_id", fileId).eq("user_id", user.id).maybeSingle(),
     db().from("file_views").upsert({ user_id: user.id, file_id: fileId, viewed_at: new Date().toISOString() }),
   ]);

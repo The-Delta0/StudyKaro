@@ -30,12 +30,12 @@ export default async function FolderPage({ params, searchParams }) {
     db().from("spaces").select("name").eq("id", spaceId).single(),
     db().from("folders").select("id, name").eq("parent_id", folderId).order("name"),
     (() => {
-      let q = db().from("files").select("*, profiles(name)").eq("folder_id", folderId).neq("status", "uploading");
+      let q = db().from("files").select("*, profiles!uploader_id(name)").eq("folder_id", folderId).neq("status", "uploading");
       q = sort === "new" ? q.order("created_at", { ascending: false }) : q.order("votes", { ascending: false }).order("created_at", { ascending: false });
       return q;
     })(),
     db().from("favourites").select("folder_id").eq("user_id", user.id).eq("folder_id", folderId).maybeSingle(),
-    db().from("requests").select("*, profiles(name), request_replies(*, profiles(name))").eq("folder_id", folderId).order("resolved").order("created_at", { ascending: false }).limit(20),
+    db().from("requests").select("*, profiles!user_id(name), request_replies(*, profiles!user_id(name))").eq("folder_id", folderId).order("resolved").order("created_at", { ascending: false }).limit(20),
   ]);
   const files = (filesQuery.data || []).filter((f) => f.status === "approved" || moderator || f.uploader_id === user.id);
   const best = sort === "top" && files[0]?.status === "approved" && files[0].votes >= 2 ? files[0].id : null;
