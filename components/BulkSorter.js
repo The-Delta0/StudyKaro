@@ -16,6 +16,35 @@ export default function BulkSorter({ spaceId, folders }) {
 
   const update = (key, patch) => setItems((list) => list.map((it) => (it.key === key ? { ...it, ...patch } : it)));
 
+  function showResult(key, fileId, done) {
+    if (done.status === "rejected") return update(key, { state: "rejected", note: done.reason || "This doesn't look like school material." });
+    const review = done.status === "pending";
+    if (done.filed) return update(key, { state: "filed", fileId, folderId: done.suggestion.id, review });
+    update(key, {
+      state: "ask",
+      fileId,
+      review,
+      aiDown: Boolean(done.aiDown),
+      choice: done.suggestion?.id || "",
+      note: done.aiDown ? "The AI is busy right now. Ask it again, or pick a folder yourself:" : done.suggestion ? "Not 100% sure — is this right?" : "Couldn't tell where this goes. Pick a folder:",
+    });
+  }
+
+  const askAgain = async (item) => {
+    update(item.key, { state: "working", note: "Asking the AI again…", progress: 1 });
+    try {
+      const done = await fetch("/api/upload/recheck", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileId: item.fileId }),
+      }).then((r) => r.json());
+      if (done.error) throw new Error(done.error);
+      showResult(item.key, item.fileId, done);
+    } catch (error) {
+      update(item.key, { state: "ask", note: error.message });
+    }
+  };
+
   async function processOne(item) {
     const { key } = item;
     try {
@@ -40,11 +69,7 @@ export default function BulkSorter({ spaceId, folders }) {
       }).then((r) => r.json());
       if (done.error) throw new Error(done.error);
 
-      const fileId = start.fileId;
-      if (done.status === "rejected") return update(key, { state: "rejected", note: done.reason || "This doesn't look like school material." });
-      const review = done.status === "pending";
-      if (done.filed) return update(key, { state: "filed", fileId, folderId: done.suggestion.id, review });
-      update(key, { state: "ask", fileId, review, choice: done.suggestion?.id || "", note: done.suggestion ? "Not 100% sure — is this right?" : "Couldn't tell where this goes. Pick a folder:" });
+      showResult(key, start.fileId, done);
     } catch (error) {
       update(key, { state: "error", note: error.message });
     }
@@ -52,6 +77,8 @@ export default function BulkSorter({ spaceId, folders }) {
 
   async function run(newItems) {
     const queue = [...newItems];
+    // The first file goes alone: it may need to set up the grade's Drive and Unsorted folders.
+    if (queue.length) await processOne(queue.shift());
     const worker = async () => {
       while (queue.length) await processOne(queue.shift());
     };
@@ -162,6 +189,7 @@ export default function BulkSorter({ spaceId, folders }) {
                       ))}
                     </select>
                     <button type="button" className="btn-primary h-9 py-1" disabled={!it.choice} onClick={() => fileIt(it, it.choice)}>File it</button>
+                    {it.aiDown && <button type="button" className="btn-ghost h-9 py-1" onClick={() => askAgain(it)}>Ask the AI again</button>}
                     <button type="button" className="btn-ghost h-9 py-1" onClick={() => update(it.key, { state: "filed", folderId: null, note: "" })}>Leave in Unsorted</button>
                   </div>
                 )}
