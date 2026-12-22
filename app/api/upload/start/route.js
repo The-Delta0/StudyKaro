@@ -3,13 +3,16 @@ import { getUser, spaceRole } from "@/lib/auth";
 import { getFolder, kindFromMime } from "@/lib/data";
 import { spaceFolderId, startUpload } from "@/lib/drive";
 import { db } from "@/lib/supabase/server";
+import { unsortedFolder } from "@/lib/folders";
 
 export async function POST(request) {
   const user = await getUser();
   if (!user || (user.banned && !user.isAdmin)) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
 
-  const { folderId, name, mimeType, size, description } = await request.json();
-  const folder = await getFolder(folderId);
+  const { folderId, spaceId, organize, name, mimeType, size, description } = await request.json();
+  // "organize" uploads land in the grade's Unsorted folder first; the AI then files them.
+  if (organize && !(await spaceRole(user, spaceId))) return NextResponse.json({ error: "Grade not found." }, { status: 404 });
+  const folder = organize ? await unsortedFolder(spaceId, user.id) : await getFolder(folderId);
   if (!folder || !(await spaceRole(user, folder.space_id))) return NextResponse.json({ error: "Folder not found." }, { status: 404 });
 
   const maxBytes = (Number(process.env.MAX_UPLOAD_MB) || 100) * 1024 * 1024;
