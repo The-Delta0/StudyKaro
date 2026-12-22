@@ -110,7 +110,9 @@ export async function deleteFile(formData) {
   if (!canModerate(role) && file.uploader_id !== user.id) throw new Error("You can only delete your own uploads.");
   if (file.drive_file_id) await deleteDriveFile(file.drive_file_id);
   await db().from("files").delete().eq("id", file.id);
-  redirect(`/c/${file.space_id}/f/${file.folder_id}`);
+  revalidatePath("/", "layout");
+  // The button sends the browser back to the folder itself.
+  return { href: `/c/${file.space_id}/f/${file.folder_id}` };
 }
 
 export async function addComment(formData) {
