@@ -146,3 +146,25 @@ alter table requests enable row level security;
 alter table request_replies enable row level security;
 alter table favourites enable row level security;
 alter table file_views enable row level security;
+
+-- Newer Supabase projects don't grant table access to the server role automatically.
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+
+alter table spaces add column if not exists grade int;
+alter table spaces add column if not exists is_public boolean not null default false;
+alter table profiles add column if not exists grade int;
+create unique index if not exists spaces_grade_unique on spaces (grade) where grade is not null;
+
+-- Your existing 9F becomes Grade 9, keeping all its folders and files.
+update spaces set name = 'Grade 9', grade = 9, is_public = true
+where name = '9F' and not exists (select 1 from spaces where grade = 9);
+
+-- Create any grade that doesn't exist yet.
+insert into spaces (name, grade, is_public)
+select 'Grade ' || g, g, true from generate_series(9, 12) as g
+where not exists (select 1 from spaces s where s.grade = g);
