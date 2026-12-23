@@ -10,7 +10,7 @@ export async function POST(request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
 
-  const { fileId, driveFileId } = await request.json();
+  const { fileId, driveFileId, autoType } = await request.json();
   const { data: file } = await db().from("files").select("*, spaces(drive_folder_id)").eq("id", fileId).maybeSingle();
   if (!file || file.uploader_id !== user.id || file.status !== "uploading") return NextResponse.json({ error: "Upload not found." }, { status: 404 });
 
@@ -23,5 +23,5 @@ export async function POST(request) {
   }
 
   await shareByLink(driveFileId);
-  return NextResponse.json(await checkAndFile(file, { driveFileId, mimeType: meta.mimeType, size: meta.size }));
+  return NextResponse.json(await checkAndFile(file, { driveFileId, mimeType: meta.mimeType, size: meta.size, trusted: user.isTeacher, autoType: Boolean(autoType) }));
 }
