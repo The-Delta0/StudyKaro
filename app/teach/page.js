@@ -8,8 +8,9 @@ import Page from "@/components/Page";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeachPage() {
+export default async function TeachPage({ searchParams }) {
   const user = await requireUser("/teach");
+  const welcome = (await searchParams)?.welcome === "1";
 
   if (user.isTeacher) {
     const [{ data: drafts }, { data: classes }] = await Promise.all([
@@ -20,6 +21,17 @@ export default async function TeachPage() {
       <Page user={user}>
         <h1 className="text-3xl sm:text-4xl">Teaching</h1>
         <p className="mt-2 max-w-2xl text-ink-soft">Open any class → subject → chapter, then use <strong>Teacher tools</strong> to upload notes, PDFs, videos, slides and worksheets, or to write and AI-draft quizzes. Start a new class from its syllabus to get every chapter set up at once.</p>
+        <div className={`card mt-6 p-5 ${welcome ? "ring-2 ring-hi" : ""}`}>
+          {welcome && <p className="font-hand text-2xl text-pen">welcome, you're a teacher now ✎</p>}
+          <h2 className="font-display text-xl">Getting started</h2>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
+            <li><strong>Set up a class.</strong> Open the class below and press <em>From syllabus</em>. Upload the syllabus PDF or a photo of it, check the subjects and chapters the AI found, then create them all at once.</li>
+            <li><strong>Add materials.</strong> Open a chapter, expand <em>Teacher tools</em> and upload notes, PDFs, slides or worksheets, or paste a YouTube, Vimeo or 3D (Sketchfab) link. Leave the type on "Let AI decide" if you like.</li>
+            <li><strong>Got a pile of files?</strong> Use <em>Sort files</em> on the class page and the AI files each one into the right chapter.</li>
+            <li><strong>Make quizzes.</strong> In a chapter, press <em>Draft a quiz with AI</em> (or write one yourself), check the answers, then publish. Students only see published quizzes.</li>
+            <li><strong>Answer students.</strong> Questions students ask at the bottom of a chapter show up there for you to reply to.</li>
+          </ol>
+        </div>
         <h2 className="section-title mt-8">Quiz drafts</h2>
         {drafts?.length ? (
           <ul className="card ruled mt-3 overflow-hidden">
