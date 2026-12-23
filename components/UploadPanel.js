@@ -1,5 +1,7 @@
 "use client";
 
+import { MATERIAL_TYPES } from "@/lib/materials";
+
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock, Link2, RotateCcw, RotateCw, Sparkles, Upload, X, XCircle } from "lucide-react";
@@ -120,7 +122,21 @@ export async function cleanUpPhoto(file, { rotation, straighten, scan }) {
 
 /* --------------------------------------------------------------------------- */
 
-const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.heic,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt";
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.heic,.doc,.docx,.ppt,.pptx,.key,.odp,.xls,.xlsx,.txt,.mp4,.mov,.webm,.m4v";
+
+function TypeSelect({ value, onChange }) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="text-ink-soft">as</span>
+      <select className="input min-h-[42px] w-auto py-0" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Material type">
+        <option value="auto">Let AI decide</option>
+        {MATERIAL_TYPES.map((t) => (
+          <option key={t.key} value={t.key}>{t.one}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 export function uploadToDrive(url, file, onProgress) {
   return new Promise((resolve, reject) => {
@@ -142,7 +158,7 @@ export function uploadToDrive(url, file, onProgress) {
   });
 }
 
-export default function UploadPanel({ folderId }) {
+export default function UploadPanel({ folderId, defaultType = "auto" }) {
   const router = useRouter();
   const inputRef = useRef(null);
   const [mode, setMode] = useState(null); // null | "file" | "link"
@@ -152,6 +168,8 @@ export default function UploadPanel({ folderId }) {
   const [description, setDescription] = useState("");
   const [link, setLink] = useState({ url: "", name: "" });
   const [state, setState] = useState({ phase: "idle", progress: 0, message: "" });
+  const [materialType, setMaterialType] = useState(defaultType);
+  useEffect(() => setMaterialType(defaultType), [defaultType]);
   const isImage = file && file.type.startsWith("image/") && file.type !== "image/heic";
 
   useEffect(() => {
@@ -182,7 +200,7 @@ export default function UploadPanel({ folderId }) {
     const status = json.status;
     const message =
       status === "approved"
-        ? "Added! Your classmates can see it now."
+        ? "Added to the chapter."
         : status === "rejected"
           ? `Not added: ${json.reason || "this doesn't look like school material."}`
           : "Uploaded — an admin will check it before it appears for everyone.";
@@ -202,15 +220,15 @@ export default function UploadPanel({ folderId }) {
       const start = await fetch("/api/upload/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ folderId, name: toSend.name, mimeType: toSend.type || "application/octet-stream", size: toSend.size, description }),
+        body: JSON.stringify({ folderId, name: toSend.name, mimeType: toSend.type || "application/octet-stream", size: toSend.size, description, materialType }),
       }).then((r) => r.json());
       if (start.error) throw new Error(start.error);
       const driveFile = await uploadToDrive(start.uploadUrl, toSend, (p) => setState({ phase: "working", progress: p, message: `Uploading… ${Math.round(p * 100)}%` }));
-      setState({ phase: "working", progress: 1, message: "Checking it's school material…" });
+      setState({ phase: "working", progress: 1, message: "Reading it for search and the tutor…" });
       const done = await fetch("/api/upload/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileId: start.fileId, driveFileId: driveFile.id }),
+        body: JSON.stringify({ fileId: start.fileId, driveFileId: driveFile.id, autoType: materialType === "auto" }),
       }).then((r) => r.json());
       if (done.error) throw new Error(done.error);
       finish(done);
@@ -225,7 +243,7 @@ export default function UploadPanel({ folderId }) {
       const done = await fetch("/api/upload/link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ folderId, url: link.url, name: link.name, description }),
+        body: JSON.stringify({ folderId, url: link.url, name: link.name, description, materialType: materialType === "auto" ? null : materialType }),
       }).then((r) => r.json());
       if (done.error) throw new Error(done.error);
       finish(done);
@@ -242,12 +260,13 @@ export default function UploadPanel({ folderId }) {
       {!mode && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn-primary" onClick={() => inputRef.current?.click()} disabled={busy}>
-            <Upload size={16} /> Upload notes
+            <Upload size={16} /> Upload material
           </button>
           <button type="button" className="btn-ghost" onClick={() => setMode("link")} disabled={busy}>
-            <Link2 size={16} /> Add a link
+            <Link2 size={16} /> Add a video or link
           </button>
-          <span className="text-xs text-ink-soft">PDFs, photos, docs and slides · checked by AI before they're shared</span>
+          <TypeSelect value={materialType} onChange={setMaterialType} />
+          <span className="text-xs text-ink-soft">PDFs, photos, docs, slides, videos · YouTube, Vimeo and Sketchfab 3D links play inside the lesson</span>
           <input
             ref={inputRef}
             type="file"
@@ -295,7 +314,8 @@ export default function UploadPanel({ folderId }) {
               </div>
             </div>
           )}
-          <input className="input" placeholder="Short description (optional) — e.g. Ms. Rao's summary of the poem" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
+          <input className="input" placeholder="Short description (optional) — e.g. Summary of the poem with key themes" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
+          <div className="flex flex-wrap items-center gap-3"><TypeSelect value={materialType} onChange={setMaterialType} /></div>
           <button type="button" className="btn-primary" onClick={submitFile} disabled={busy}>
             <Upload size={16} /> Upload
           </button>
@@ -311,11 +331,12 @@ export default function UploadPanel({ folderId }) {
           }}
         >
           <div className="grid gap-2 sm:grid-cols-2">
-            <input className="input" type="url" required placeholder="https://… (official textbook PDF, video, website)" value={link.url} onChange={(e) => setLink({ ...link, url: e.target.value })} />
-            <input className="input" placeholder="Title — e.g. NCERT Chapter 1 PDF" value={link.name} onChange={(e) => setLink({ ...link, name: e.target.value })} maxLength={150} />
+            <input className="input" type="url" required placeholder="https://… YouTube lesson, Sketchfab 3D model, textbook PDF" value={link.url} onChange={(e) => setLink({ ...link, url: e.target.value })} />
+            <input className="input" placeholder="Title — e.g. Photosynthesis explained (video)" value={link.name} onChange={(e) => setLink({ ...link, name: e.target.value })} maxLength={150} />
           </div>
           <input className="input" placeholder="Short description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <TypeSelect value={materialType} onChange={setMaterialType} />
             <button className="btn-primary" disabled={busy}><Link2 size={16} /> Add link</button>
             <button type="button" className="btn-ghost" onClick={reset}>Cancel</button>
           </div>
