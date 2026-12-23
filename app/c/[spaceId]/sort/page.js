@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function SortPage({ params }) {
   const { spaceId } = await params;
   const user = await requireUser(`/c/${spaceId}/sort`);
+  if (!user.isTeacher) notFound();
   await requireSpace(user, spaceId);
   const { data: space } = await db().from("spaces").select("id, name").eq("id", spaceId).maybeSingle();
   if (!space) notFound();
