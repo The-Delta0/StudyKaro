@@ -6,6 +6,7 @@ const TABS = [
   ["/admin", "Overview"],
   ["/admin/review", "Review"],
   ["/admin/users", "Users"],
+  ["/admin/invites", "Invites"],
   ["/admin/classes", "Classes & templates"],
 ];
 
