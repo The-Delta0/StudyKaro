@@ -65,7 +65,7 @@ export default function BulkSorter({ spaceId, folders }) {
       const done = await fetch("/api/upload/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileId: start.fileId, driveFileId: driveFile.id }),
+        body: JSON.stringify({ fileId: start.fileId, driveFileId: driveFile.id, autoType: true }),
       }).then((r) => r.json());
       if (done.error) throw new Error(done.error);
 
