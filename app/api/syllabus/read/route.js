@@ -10,6 +10,7 @@ const MAX_BYTES = 4 * 1024 * 1024; // Vercel caps request bodies at ~4.5 MB
 export async function POST(request) {
   const user = await getUser();
   if (!user || (user.banned && !user.isAdmin)) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  if (!user.isTeacher) return NextResponse.json({ error: "Only teachers can set up folders from a syllabus." }, { status: 403 });
 
   const form = await request.formData();
   const spaceId = String(form.get("spaceId") || "");
