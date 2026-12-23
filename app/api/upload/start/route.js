@@ -4,12 +4,14 @@ import { getFolder, kindFromMime } from "@/lib/data";
 import { spaceFolderId, startUpload } from "@/lib/drive";
 import { db } from "@/lib/supabase/server";
 import { unsortedFolder } from "@/lib/folders";
+import { isType } from "@/lib/materials";
 
 export async function POST(request) {
   const user = await getUser();
   if (!user || (user.banned && !user.isAdmin)) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
 
-  const { folderId, spaceId, organize, name, mimeType, size, description } = await request.json();
+  if (!user.isTeacher) return NextResponse.json({ error: "Only teachers can add materials. Ask an admin for teacher access." }, { status: 403 });
+  const { folderId, spaceId, organize, name, mimeType, size, description, materialType } = await request.json();
   // "organize" uploads land in the grade's Unsorted folder first; the AI then files them.
   if (organize && !(await spaceRole(user, spaceId))) return NextResponse.json({ error: "Grade not found." }, { status: 404 });
   const folder = organize ? await unsortedFolder(spaceId, user.id) : await getFolder(folderId);
@@ -33,6 +35,7 @@ export async function POST(request) {
         name: fileName,
         description: String(description || "").slice(0, 300) || null,
         kind: kindFromMime(mimeType, fileName),
+        material_type: isType(materialType) ? materialType : "notes",
         mime_type: mimeType || "application/octet-stream",
         size_bytes: size,
         status: "uploading",
