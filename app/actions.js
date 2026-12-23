@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { canModerate, requireAdmin, requireSpace, requireUser, spaceRole } from "@/lib/auth";
+import { canModerate, requireAdmin, requireSpace, requireTeacher, requireUser, spaceRole } from "@/lib/auth";
 import { deleteDriveFile, spaceFolderId } from "@/lib/drive";
-import { getFolder } from "@/lib/data";
+import { GRADES, getFolder } from "@/lib/data";
+import { isType } from "@/lib/materials";
+import { markStudyDay } from "@/lib/progress";
 import { db } from "@/lib/supabase/server";
 
 const clean = (value, max = 120) => String(value || "").trim().replace(/\s+/g, " ").slice(0, max);
@@ -29,7 +31,7 @@ export async function joinSpace(code) {
 export async function setMyGrade(formData) {
   const user = await requireUser("/");
   const grade = Number(formData.get("grade"));
-  if (![9, 10, 11, 12].includes(grade)) return;
+  if (!GRADES.includes(grade)) return;
   const { error } = await db().from("profiles").update({ grade }).eq("id", user.id);
   if (error) throw new Error(`Couldn't save your grade — ${error.message}`);
   revalidatePath("/");
@@ -40,17 +42,21 @@ export async function setMyGrade(formData) {
 /* ---------- Folders ---------- */
 
 export async function createFolder(formData) {
-  const user = await requireUser();
+  const user = await requireTeacher();
   const spaceId = formData.get("spaceId");
   const parentId = formData.get("parentId") || null;
   const name = clean(formData.get("name"), 80);
   if (!name) return;
   await requireSpace(user, spaceId);
+  let kind = "subject";
   if (parentId) {
     const parent = await getFolder(parentId);
     if (!parent || parent.space_id !== spaceId) throw new Error("Folder not found");
+    kind = formData.get("kind") === "section" ? "section" : "chapter";
   }
-  await db().from("folders").insert({ space_id: spaceId, parent_id: parentId, name, created_by: user.id });
+  const { data: siblings } = await db().from("folders").select("position").eq("space_id", spaceId).filter("parent_id", parentId ? "eq" : "is", parentId || null);
+  const position = (siblings || []).reduce((m, f) => Math.max(m, f.position ?? 0), 0) + 1;
+  await db().from("folders").insert({ space_id: spaceId, parent_id: parentId, name, kind, position, created_by: user.id });
   revalidatePath(parentId ? `/c/${spaceId}/f/${parentId}` : `/c/${spaceId}`);
 }
 
@@ -58,8 +64,8 @@ export async function renameFolder(formData) {
   const user = await requireUser();
   const folder = await getFolder(formData.get("folderId"));
   if (!folder) return;
-  const role = await requireSpace(user, folder.space_id);
-  if (!canModerate(role) && folder.created_by !== user.id) throw new Error("Only the creator or a moderator can rename this folder.");
+  await requireSpace(user, folder.space_id);
+  if (!user.isTeacher) throw new Error("Only teachers can rename chapters and subjects.");
   const name = clean(formData.get("name"), 80);
   if (name) await db().from("folders").update({ name }).eq("id", folder.id);
   revalidatePath(`/c/${folder.space_id}`, "layout");
@@ -69,8 +75,8 @@ export async function deleteFolder(formData) {
   const user = await requireUser();
   const folder = await getFolder(formData.get("folderId"));
   if (!folder) return;
-  const role = await requireSpace(user, folder.space_id);
-  if (!canModerate(role)) throw new Error("Only moderators can delete folders.");
+  await requireSpace(user, folder.space_id);
+  if (!user.isTeacher) throw new Error("Only teachers can delete chapters and subjects.");
   const ids = [folder.id];
   for (let i = 0; i < ids.length; i++) {
     const { data } = await db().from("folders").select("id").eq("parent_id", ids[i]);
@@ -107,7 +113,7 @@ export async function toggleVote(fileId) {
 export async function deleteFile(formData) {
   const user = await requireUser();
   const { file, role } = await fileWithAccess(user, formData.get("fileId"));
-  if (!canModerate(role) && file.uploader_id !== user.id) throw new Error("You can only delete your own uploads.");
+  if (!user.isTeacher && !canModerate(role) && file.uploader_id !== user.id) throw new Error("Only teachers can delete materials.");
   if (file.drive_file_id) await deleteDriveFile(file.drive_file_id);
   await db().from("files").delete().eq("id", file.id);
   revalidatePath("/", "layout");
@@ -129,7 +135,7 @@ export async function deleteComment(formData) {
   const { data: comment } = await db().from("comments").select("*, files(space_id)").eq("id", formData.get("commentId")).maybeSingle();
   if (!comment) return;
   const role = await spaceRole(user, comment.files.space_id);
-  if (comment.user_id !== user.id && !canModerate(role)) throw new Error("Not allowed");
+  if (comment.user_id !== user.id && !canModerate(role) && !user.isTeacher) throw new Error("Not allowed");
   await db().from("comments").delete().eq("id", comment.id);
   revalidatePath(`/file/${comment.file_id}`);
 }
@@ -163,7 +169,7 @@ export async function resolveRequest(formData) {
   const { data: request } = await db().from("requests").select("*, folders(space_id)").eq("id", formData.get("requestId")).maybeSingle();
   if (!request) return;
   const role = await requireSpace(user, request.folders.space_id);
-  if (request.user_id !== user.id && !canModerate(role)) throw new Error("Not allowed");
+  if (request.user_id !== user.id && !canModerate(role) && !user.isTeacher) throw new Error("Not allowed");
   await db().from("requests").update({ resolved: !request.resolved }).eq("id", request.id);
   revalidatePath(`/c/${request.folders.space_id}/f/${request.folder_id}`);
 }
@@ -233,16 +239,16 @@ export async function adminApplyTemplate(formData) {
   for (const subject of subjects) {
     let subjectFolder = (existingRoots || []).find((f) => f.name.toLowerCase() === subject.toLowerCase());
     if (!subjectFolder) {
-      const { data } = await db().from("folders").insert({ space_id: spaceId, name: subject, created_by: admin.id }).select().single();
+      const { data } = await db().from("folders").insert({ space_id: spaceId, name: subject, kind: "subject", created_by: admin.id }).select().single();
       subjectFolder = data;
     }
     const { data: termFolder } = await db()
       .from("folders")
-      .insert({ space_id: spaceId, parent_id: subjectFolder.id, name: term, created_by: admin.id })
+      .insert({ space_id: spaceId, parent_id: subjectFolder.id, name: term, kind: "section", created_by: admin.id })
       .select()
       .single();
     if (chapters > 0) {
-      const rows = Array.from({ length: chapters }, (_, i) => ({ space_id: spaceId, parent_id: termFolder.id, name: `Chapter ${i + 1}`, created_by: admin.id }));
+      const rows = Array.from({ length: chapters }, (_, i) => ({ space_id: spaceId, parent_id: termFolder.id, name: `Chapter ${i + 1}`, kind: "chapter", position: i + 1, created_by: admin.id }));
       await db().from("folders").insert(rows);
     }
   }
@@ -275,5 +281,79 @@ export async function adminUpdateUser(formData) {
     await db().from("memberships").update({ role }).eq("user_id", userId).eq("space_id", formData.get("spaceId"));
   }
   if (action === "remove") await db().from("memberships").delete().eq("user_id", userId).eq("space_id", formData.get("spaceId"));
-  revalidatePath("/admin/users");
+  if (action === "make-teacher" || action === "make-student") {
+    await db().from("profiles").update({ role: action === "make-teacher" ? "teacher" : "student", teacher_request: null, teacher_requested_at: null }).eq("id", userId);
+  }
+  if (action === "decline-teacher") await db().from("profiles").update({ teacher_request: null, teacher_requested_at: null }).eq("id", userId);
+  revalidatePath("/admin", "layout");
+}
+
+/* ---------- Chapters: order, material type ---------- */
+
+export async function moveFolder(formData) {
+  const user = await requireTeacher();
+  const folder = await getFolder(formData.get("folderId"));
+  if (!folder) return;
+  await requireSpace(user, folder.space_id);
+  const dir = formData.get("dir") === "up" ? -1 : 1;
+  const { data: siblings } = await db().from("folders").select("id, name, position").eq("space_id", folder.space_id).filter("parent_id", folder.parent_id ? "eq" : "is", folder.parent_id || null);
+  const list = (siblings || []).sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const i = list.findIndex((f) => f.id === folder.id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  await Promise.all(list.map((f, k) => db().from("folders").update({ position: k + 1 }).eq("id", f.id)));
+  revalidatePath(`/c/${folder.space_id}`, "layout");
+}
+
+export async function setMaterialType(formData) {
+  const user = await requireTeacher();
+  const { file } = await fileWithAccess(user, formData.get("fileId"));
+  const type = formData.get("type");
+  if (!isType(type)) return;
+  await db().from("files").update({ material_type: type }).eq("id", file.id);
+  revalidatePath(`/c/${file.space_id}`, "layout");
+  revalidatePath(`/file/${file.id}`);
+}
+
+/* ---------- Learning: done, bookmarks ---------- */
+
+export async function toggleComplete(fileId) {
+  const user = await requireUser();
+  await fileWithAccess(user, fileId);
+  const { data } = await db().from("completions").select("file_id").eq("user_id", user.id).eq("file_id", fileId).maybeSingle();
+  if (data) await db().from("completions").delete().eq("user_id", user.id).eq("file_id", fileId);
+  else {
+    await db().from("completions").insert({ user_id: user.id, file_id: fileId });
+    await markStudyDay(user.id);
+  }
+  revalidatePath("/", "layout");
+  return !data;
+}
+
+export async function toggleBookmark(fileId) {
+  const user = await requireUser();
+  await fileWithAccess(user, fileId);
+  const { data } = await db().from("bookmarks").select("file_id").eq("user_id", user.id).eq("file_id", fileId).maybeSingle();
+  if (data) await db().from("bookmarks").delete().eq("user_id", user.id).eq("file_id", fileId);
+  else await db().from("bookmarks").insert({ user_id: user.id, file_id: fileId });
+  revalidatePath("/", "layout");
+  return !data;
+}
+
+export async function setLeaderboard(formData) {
+  const user = await requireUser();
+  await db().from("profiles").update({ on_leaderboard: formData.get("show") === "1" }).eq("id", user.id);
+  revalidatePath("/", "layout");
+}
+
+/* ---------- Teacher access ---------- */
+
+export async function requestTeacher(formData) {
+  const user = await requireUser("/teach");
+  if (user.isTeacher) redirect("/");
+  const note = clean(formData.get("note"), 400);
+  if (!note) return;
+  await db().from("profiles").update({ teacher_request: note, teacher_requested_at: new Date().toISOString() }).eq("id", user.id);
+  revalidatePath("/teach");
 }

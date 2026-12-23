@@ -8,7 +8,7 @@ import "./globals.css";
 
 export const metadata = {
   title: "StudyKaro",
-  description: "Your class's shared notes, textbooks and study material — organised by subject and chapter.",
+  description: "Every class from KG to Class 12: notes, PDFs, video lessons, worksheets, practice quizzes and tests, organised by class, subject and chapter.",
 };
 
 export const viewport = { width: "device-width", initialScale: 1, themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f4efe4" }, { media: "(prefers-color-scheme: dark)", color: "#161410" }] };
