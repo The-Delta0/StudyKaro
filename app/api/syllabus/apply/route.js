@@ -10,6 +10,7 @@ const tidy = (s, max) => String(s || "").trim().replace(/\s+/g, " ").slice(0, ma
 export async function POST(request) {
   const user = await getUser();
   if (!user || (user.banned && !user.isAdmin)) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  if (!user.isTeacher) return NextResponse.json({ error: "Only teachers can set up folders from a syllabus." }, { status: 403 });
 
   const { spaceId, subjects } = await request.json();
   if (!(await spaceRole(user, spaceId))) return NextResponse.json({ error: "Grade not found." }, { status: 404 });
