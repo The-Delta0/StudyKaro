@@ -20,7 +20,7 @@ export default async function JoinPage({ params }) {
         {usable ? (
           <>
             <h1 className="mt-2 text-3xl">Join <span className="marker">{space.name}</span></h1>
-            <p className="mt-2 text-sm text-ink-soft">You'll be able to see this class's folders and add your own notes. Uploads are checked to make sure they're school material.</p>
+            <p className="mt-2 text-sm text-ink-soft">You'll get this class's lessons, notes, videos and quizzes, plus an AI tutor for every chapter. It becomes your class on the dashboard.</p>
             <form action={joinSpace.bind(null, code)} className="mt-6">
               <button className="btn-primary w-full">Join class</button>
             </form>
@@ -28,7 +28,7 @@ export default async function JoinPage({ params }) {
         ) : (
           <>
             <h1 className="mt-2 text-2xl">This invite link doesn't work</h1>
-            <p className="mt-2 text-sm text-ink-soft">It may have expired or been replaced. Ask your classmate for the latest link.</p>
+            <p className="mt-2 text-sm text-ink-soft">It may have expired or been replaced. Ask your teacher for the latest link, or open StudyKaro and pick your class yourself.</p>
           </>
         )}
       </div>
