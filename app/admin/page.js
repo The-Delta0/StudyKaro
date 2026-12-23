@@ -19,11 +19,14 @@ export default async function AdminOverview() {
   const user = await requireAdmin();
   const since = new Date(Date.now() - 13 * 86400000);
   since.setHours(0, 0, 0, 0);
-  const [{ count: users }, { count: spaces }, { data: files }, pending] = await Promise.all([
+  const [{ count: users }, { count: spaces }, { data: files }, pending, { count: teachers }, { count: quizzes }, { count: attempts }] = await Promise.all([
     db().from("profiles").select("id", { count: "exact", head: true }),
     db().from("spaces").select("id", { count: "exact", head: true }),
     db().from("files").select("size_bytes, status, created_at, uploader_id, profiles!uploader_id(name)").neq("status", "uploading"),
     pendingCount(db),
+    db().from("profiles").select("id", { count: "exact", head: true }).eq("role", "teacher"),
+    db().from("quizzes").select("id", { count: "exact", head: true }).eq("status", "published"),
+    db().from("quiz_attempts").select("id", { count: "exact", head: true }),
   ]);
   const all = files || [];
   const storage = all.reduce((sum, f) => sum + Number(f.size_bytes || 0), 0);
@@ -51,8 +54,8 @@ export default async function AdminOverview() {
   return (
     <AdminShell user={user} active="/admin" pendingCount={pending}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Students" value={users || 0} note={`${spaces || 0} classes`} />
-        <Stat label="Files shared" value={all.filter((f) => f.status === "approved").length} note={`${all.filter((f) => f.status === "rejected").length} blocked by AI or you`} />
+        <Stat label="People" value={users || 0} note={`${teachers || 0} teachers · ${spaces || 0} classes`} />
+        <Stat label="Lessons" value={all.filter((f) => f.status === "approved").length} note={`${quizzes || 0} published quizzes · ${attempts || 0} attempts`} />
         <Stat label="Waiting for review" value={pending} />
         <Stat label="Drive storage used" value={formatBytes(storage)} note={`of 15 GB free · ${((storage / quota) * 100).toFixed(1)}%`} />
       </div>
