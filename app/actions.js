@@ -7,6 +7,7 @@ import { deleteDriveFile, spaceFolderId } from "@/lib/drive";
 import { GRADES, getFolder } from "@/lib/data";
 import { isType } from "@/lib/materials";
 import { markStudyDay } from "@/lib/progress";
+import { newCode, teacherInvite } from "@/lib/invites";
 import { db } from "@/lib/supabase/server";
 
 const clean = (value, max = 120) => String(value || "").trim().replace(/\s+/g, " ").slice(0, max);
@@ -25,7 +26,34 @@ export async function joinSpace(code) {
   const { data: space } = await db().from("spaces").select("*").eq("invite_code", code).maybeSingle();
   if (!space || !space.invite_active) throw new Error("This invite link is no longer active.");
   await db().from("memberships").upsert({ space_id: space.id, user_id: user.id }, { onConflict: "space_id,user_id", ignoreDuplicates: true });
+  // A class link also sets a student's class, so their dashboard opens on it.
+  if (space.grade != null && !user.isTeacher) await db().from("profiles").update({ grade: space.grade }).eq("id", user.id);
+  revalidatePath("/");
   redirect(`/c/${space.id}`);
+}
+
+/* ---------- Teacher invite link ---------- */
+
+export async function joinAsTeacher(code) {
+  const user = await requireUser(`/teach/join/${code}`);
+  const { code: real, active } = await teacherInvite();
+  if (!real || !active || code !== real) return { error: "This teacher link doesn't work any more. Ask the admin for the new one." };
+  if (!user.isTeacher) await db().from("profiles").update({ role: "teacher", teacher_request: null, teacher_requested_at: null }).eq("id", user.id);
+  revalidatePath("/");
+  redirect("/teach?welcome=1");
+}
+
+export async function adminTeacherInvite(formData) {
+  await requireAdmin();
+  const action = formData.get("action");
+  if (action === "new-code") {
+    await db().from("app_settings").upsert({ key: "teacher_invite", value: newCode(), updated_at: new Date().toISOString() });
+  }
+  if (action === "toggle") {
+    const { active } = await teacherInvite();
+    await db().from("app_settings").upsert({ key: "teacher_invite_active", value: active ? "false" : "true", updated_at: new Date().toISOString() });
+  }
+  revalidatePath("/admin/invites");
 }
 
 export async function setMyGrade(formData) {
@@ -188,6 +216,7 @@ export async function adminCreateSpace(formData) {
     // Drive folder is created lazily on the first upload if Drive isn't set up yet.
   }
   revalidatePath("/admin/classes");
+  revalidatePath("/admin/invites");
 }
 
 export async function adminUpdateSpace(formData) {
@@ -207,6 +236,7 @@ export async function adminUpdateSpace(formData) {
     if (name) await db().from("spaces").update({ name }).eq("id", id);
   }
   revalidatePath("/admin/classes");
+  revalidatePath("/admin/invites");
 }
 
 // Deletes a class/grade with all its folders, files and memberships, and its Google Drive folder.
