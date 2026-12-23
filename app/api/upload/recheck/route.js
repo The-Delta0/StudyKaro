@@ -14,7 +14,7 @@ export async function POST(request) {
   const { data: file } = await db().from("files").select("*").eq("id", fileId).maybeSingle();
   if (!file || !file.drive_file_id || file.status !== "pending") return NextResponse.json({ error: "Nothing to re-check." }, { status: 404 });
   const role = await spaceRole(user, file.space_id);
-  if (!role || (file.uploader_id !== user.id && !canModerate(role))) return NextResponse.json({ error: "You can only re-check your own uploads." }, { status: 403 });
+  if (!role || (file.uploader_id !== user.id && !user.isTeacher)) return NextResponse.json({ error: "You can only re-check your own uploads." }, { status: 403 });
   const meta = await fileMeta(file.drive_file_id);
-  return NextResponse.json(await checkAndFile(file, { driveFileId: file.drive_file_id, mimeType: meta.mimeType, size: meta.size }));
+  return NextResponse.json(await checkAndFile(file, { driveFileId: file.drive_file_id, mimeType: meta.mimeType, size: meta.size, trusted: user.isTeacher }));
 }
