@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }) {
         <Logo size="lg" />
         <div className="card mt-10 p-5">
           <GoogleButton next={next} />
-          <p className="meta mt-3">Every class from KG to Class 12 — notes, videos, practice and tests in one place.</p>
+          <p className="meta mt-3">Notes, videos and quizzes for KG to Class 12.</p>
           {error && <p className="mt-3 text-sm text-pen">That sign-in didn't go through. Try once more?</p>}
           <p className="meta mt-3"><a href="/privacy" className="underline">Privacy policy</a></p>
         </div>

@@ -19,9 +19,9 @@ export default function Landing() {
       <main>
         <section className="grid gap-10 py-10 md:grid-cols-[1.15fr_1fr] md:items-center md:py-20">
           <div>
-            <h1 className="text-4xl leading-tight sm:text-5xl">Your class notes, all in one place.</h1>
+            <h1 className="text-4xl leading-tight sm:text-5xl">Sign in to StudyKaro</h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-soft">
-              Find the notes for any subject and chapter, practise with quizzes, and keep track of what you have finished.
+              Notes, videos and quizzes for each chapter of your class.
             </p>
             <div className="mt-8 max-w-xs">
               <GoogleButton next="/" />
