@@ -339,7 +339,7 @@ async function ChapterView({ user, space, folder, path, crumbs, tab }) {
               {(requests || []).map((r, i) => (
                 <li key={r.id} className={`sticky-note ${r.resolved ? "opacity-60" : ""}`} style={{ transform: `rotate(${[-1.2, 0.8, -0.4, 1.1][i % 4]}deg)` }}>
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-hand text-[22px] leading-6">{r.body}</p>
+                    <p className="font-hand text-[1.375rem] leading-6">{r.body}</p>
                     {(r.user_id === user.id || teacher) && (
                       <form action={resolveRequest}>
                         <input type="hidden" name="requestId" value={r.id} />

@@ -8,7 +8,7 @@ export function ProgressRing({ pct = 0, size = 56, label = true }) {
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--ink) / 0.1)" strokeWidth="6" />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={pct >= 100 ? "rgb(var(--leaf))" : "rgb(var(--ballpoint))"} strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(100, pct) / 100)} />
       </svg>
-      {label && <span className="absolute font-mono text-[12px] font-semibold">{pct}%</span>}
+      {label && <span className="absolute font-mono text-[0.75rem] font-semibold">{pct}%</span>}
     </span>
   );
 }

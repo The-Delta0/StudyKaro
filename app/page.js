@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Bookmark, CircleCheck, Flame, GraduationCap, Library, PlayCircle, Sparkles, Target, Trophy } from "lucide-react";
 import { setMyGrade } from "@/app/actions";
-import { requireUser } from "@/lib/auth";
+import { getUser, requireUser } from "@/lib/auth";
+import Landing from "@/components/Landing";
 import { STAGES, className, timeAgo } from "@/lib/data";
 import { chapterProgress, chaptersUnder, rollUp, streak } from "@/lib/progress";
 import { TYPE } from "@/lib/materials";
@@ -55,6 +56,8 @@ function ClassPicker({ classes, current }) {
 
 export default async function Dashboard({ searchParams }) {
   const { grade: gradeParam } = await searchParams;
+  const visitor = await getUser();
+  if (!visitor) return <Landing />;
   const user = await requireUser("/");
   const firstName = (user.name || "").split(" ")[0] || "there";
   const { data: classes } = await db().from("spaces").select("id, name, grade").not("grade", "is", null).order("grade");

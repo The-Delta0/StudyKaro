@@ -65,20 +65,20 @@ export default function Tutor({ folderId, chapterName, floating = false }) {
       <header className="flex items-center gap-2 border-b border-line px-4 py-3">
         <Sparkles size={16} className="text-ballpoint" />
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[17px] leading-tight">Ask the tutor</p>
+          <p className="font-display text-[1.0625rem] leading-tight">Ask the tutor</p>
           <p className="meta truncate">Answers from {chapterName}</p>
         </div>
         {floating && (
           <button type="button" onClick={() => setOpen(false)} className="rounded-md p-1.5 text-ink-soft hover:bg-ink/5" aria-label="Close tutor"><X size={16} /></button>
         )}
       </header>
-      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto p-4 text-[14.5px] leading-relaxed" aria-live="polite">
+      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto p-4 text-[0.90625rem] leading-relaxed" aria-live="polite">
         {!messages.length && (
           <div>
             <p className="text-ink-soft">Stuck on something? Ask anything about this chapter.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {STARTERS.map((s) => (
-                <button key={s} type="button" onClick={() => (s.endsWith("…") ? setText(s.replace("…", " ")) : send(s))} className="rounded-full border border-line px-3 py-1.5 text-left text-[13px] hover:border-ink/40">{s}</button>
+                <button key={s} type="button" onClick={() => (s.endsWith("…") ? setText(s.replace("…", " ")) : send(s))} className="rounded-full border border-line px-3 py-1.5 text-left text-[0.8125rem] hover:border-ink/40">{s}</button>
               ))}
             </div>
           </div>

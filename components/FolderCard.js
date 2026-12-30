@@ -33,7 +33,7 @@ export default function FolderCard({ href, name, meta, favourite, icon = false, 
           </span>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-display text-[17px] leading-snug text-[#2b2618] dark:text-ink">{name}</span>
+          <span className="block truncate font-display text-[1.0625rem] leading-snug text-[#2b2618] dark:text-ink">{name}</span>
           {meta && <span className="meta mt-0.5 block text-[#2b2618]/60 dark:text-ink-soft">{meta}</span>}
         </span>
         {favourite && <Star size={15} className="mt-1 shrink-0 fill-pen text-pen" aria-label="Favourite" />}

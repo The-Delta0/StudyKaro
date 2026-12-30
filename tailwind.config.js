@@ -7,9 +7,9 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["'Figtree Variable'", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["'Young Serif'", "Georgia", "serif"],
-        hand: ["Caveat", "'Comic Sans MS'", "cursive"],
+        sans: ["var(--font-body)"],
+        display: ["var(--font-head)"],
+        hand: ["var(--font-body)"],
         mono: ["'IBM Plex Mono'", "ui-monospace", "monospace"],
       },
       colors: {

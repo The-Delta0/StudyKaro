@@ -35,14 +35,24 @@
 }
 
 @layer base {
+  :root { --font-body: "Figtree Variable", system-ui, sans-serif; --font-head: "Young Serif", Georgia, serif; }
+  :root[data-font="serif"] { --font-body: "Young Serif", Georgia, serif; }
+  :root[data-font="readable"] { --font-body: "Atkinson Hyperlegible", system-ui, sans-serif; --font-head: "Atkinson Hyperlegible", system-ui, sans-serif; }
+  :root[data-size="s"] { font-size: 87.5%; }
+  :root[data-size="l"] { font-size: 115%; }
+  :root[data-size="xl"] { font-size: 132%; }
+  :root[data-spacing="wide"] body { line-height: 1.85; letter-spacing: 0.025em; word-spacing: 0.08em; }
+  :root[data-spacing="wide"] p, :root[data-spacing="wide"] li { line-height: 1.85; }
+  :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { transition: none !important; animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  :root[data-theme="contrast"] { --paper: 255 255 255; --card: 255 255 255; --ink: 0 0 0; --ink-soft: 40 40 40; --line: 70 70 70; --pen: 150 20 0; --hi: 255 225 90; --ballpoint: 0 40 160; --leaf: 0 90 40; }
   html { -webkit-tap-highlight-color: transparent; }
   body {
-    @apply bg-paper font-sans text-[15px] text-ink antialiased;
-    /* faint dot grid, like a bullet-journal page */
-    background-image: radial-gradient(rgb(var(--ink) / 0.07) 1px, transparent 1.2px);
-    background-size: 22px 22px;
+    @apply bg-paper text-ink antialiased;
+    font-family: var(--font-body);
+    font-size: 0.9375rem;
   }
-  h1, h2, h3 { @apply font-display font-normal; }
+  h1, h2, h3 { font-family: var(--font-head); @apply font-normal; }
   ::selection { background: rgb(var(--hi) / 0.6); color: rgb(var(--ink)); }
   :focus-visible { outline: 2px dashed rgb(var(--ballpoint)); outline-offset: 3px; }
   a { text-underline-offset: 3px; }
@@ -68,10 +78,10 @@
     @apply btn border border-pen/50 bg-card text-pen hover:bg-pen/10;
   }
   .input {
-    @apply min-h-[42px] w-full rounded-md border border-line bg-card px-3 text-[16px] text-ink outline-none placeholder:text-ink-soft/70 focus:border-ink/60 sm:text-sm;
+    @apply min-h-[42px] w-full rounded-md border border-line bg-card px-3 text-[1rem] text-ink outline-none placeholder:text-ink-soft/70 focus:border-ink/60 sm:text-sm;
   }
-  .label { @apply font-mono text-[11px] uppercase tracking-wide text-ink-soft; }
-  .meta { @apply font-mono text-[11.5px] text-ink-soft; }
+  .label { @apply font-mono text-[0.6875rem] uppercase tracking-wide text-ink-soft; }
+  .meta { @apply font-mono text-[0.71875rem] text-ink-soft; }
   .section-title { @apply font-display text-lg; }
 
   /* yellow highlighter swipe behind a word */
@@ -86,7 +96,7 @@
 
   /* rubber stamps for upload status */
   .stamp {
-    @apply inline-block rounded-[3px] border-2 px-1.5 py-px font-mono text-[10px] font-semibold uppercase leading-4 tracking-[0.12em];
+    @apply inline-block rounded-[3px] border-2 px-1.5 py-px font-mono text-[0.625rem] font-semibold uppercase leading-4 tracking-[0.12em];
     transform: rotate(-3deg);
   }
   .stamp-amber { color: #b7791f; border-color: #b7791f; }

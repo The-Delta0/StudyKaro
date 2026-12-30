@@ -2,7 +2,7 @@ export default function Logo({ size = "md" }) {
   const big = size === "lg";
   return (
     <span className="relative inline-flex items-baseline">
-      <span className={`font-display tracking-tight ${big ? "text-4xl" : "text-[22px]"}`}>
+      <span className={`font-display tracking-tight ${big ? "text-4xl" : "text-[1.375rem]"}`}>
         study<span className="text-pen">karo</span>
       </span>
       {/* hand-drawn underline */}
