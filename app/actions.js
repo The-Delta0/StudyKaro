@@ -82,7 +82,8 @@ export async function createFolder(formData) {
     if (!parent || parent.space_id !== spaceId) throw new Error("Folder not found");
     kind = formData.get("kind") === "section" ? "section" : "chapter";
   }
-  const { data: siblings } = await db().from("folders").select("position").eq("space_id", spaceId).filter("parent_id", parentId ? "eq" : "is", parentId || null);
+  const { data: siblings } = await db().from("folders").select("name, position").eq("space_id", spaceId).filter("parent_id", parentId ? "eq" : "is", parentId || null);
+  if ((siblings || []).some((f) => f.name.trim().toLowerCase() === name.toLowerCase())) return { error: `“${name}” is already here.` };
   const position = (siblings || []).reduce((m, f) => Math.max(m, f.position ?? 0), 0) + 1;
   await db().from("folders").insert({ space_id: spaceId, parent_id: parentId, name, kind, position, created_by: user.id });
   revalidatePath(parentId ? `/c/${spaceId}/f/${parentId}` : `/c/${spaceId}`);

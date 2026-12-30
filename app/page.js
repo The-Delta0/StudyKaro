@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bookmark, CircleCheck, Flame, GraduationCap, Library, PlayCircle, Sparkles, Target, Trophy } from "lucide-react";
+import { Bookmark, CircleCheck, Flame, FolderHeart, GraduationCap, Library, PlayCircle, Sparkles, Target, Trophy } from "lucide-react";
 import { setMyGrade } from "@/app/actions";
 import { getUser, requireUser } from "@/lib/auth";
 import Landing from "@/components/Landing";
@@ -108,7 +108,10 @@ export default async function Dashboard({ searchParams }) {
             {st.studiedToday ? " · you've studied today" : " · a little study today keeps your streak going"}
           </p>
         </div>
-        <Link href={`/c/${mine.id}`} className="btn-primary"><Library size={16} /> Open {mine.name}</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/my" className="btn-ghost"><FolderHeart size={16} /> My files</Link>
+          <Link href={`/c/${mine.id}`} className="btn-primary"><Library size={16} /> Open {mine.name}</Link>
+        </div>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Library, LayoutDashboard, Search } from "lucide-react";
+import { FolderHeart, Library, LayoutDashboard, Search } from "lucide-react";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import ProfileMenu from "./ProfileMenu";
@@ -16,6 +16,7 @@ export default function Header({ user }) {
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
             <Link href="/" className="flex items-center gap-1.5 rounded-md px-3 py-2 text-sm text-ink-soft hover:bg-ink/5 hover:text-ink"><LayoutDashboard size={15} /> Dashboard</Link>
             <Link href="/classes" className="flex items-center gap-1.5 rounded-md px-3 py-2 text-sm text-ink-soft hover:bg-ink/5 hover:text-ink"><Library size={15} /> All classes</Link>
+            <Link href="/my" className="flex items-center gap-1.5 rounded-md px-3 py-2 text-sm text-ink-soft hover:bg-ink/5 hover:text-ink"><FolderHeart size={15} /> My files</Link>
           </nav>
         )}
         {user && (
@@ -31,6 +32,11 @@ export default function Header({ user }) {
           {user && (
             <Link href="/classes" className="flex h-10 w-10 items-center justify-center rounded-md text-ink-soft hover:bg-ink/5 md:hidden" aria-label="All classes">
               <Library size={18} />
+            </Link>
+          )}
+          {user && (
+            <Link href="/my" className="flex h-10 w-10 items-center justify-center rounded-md text-ink-soft hover:bg-ink/5 md:hidden" aria-label="My files">
+              <FolderHeart size={18} />
             </Link>
           )}
           {user && (

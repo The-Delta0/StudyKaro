@@ -1,5 +1,5 @@
 // A tiny paper page with a folded corner and a typed label, instead of a stock icon tile.
-const LABELS = { pdf: ["PDF", "rgb(var(--pen))"], image: ["IMG", "#b7791f"], doc: ["DOC", "rgb(var(--ballpoint))"], link: ["URL", "rgb(var(--leaf))"], other: ["FILE", "rgb(var(--ink-soft))"] };
+const LABELS = { pdf: ["PDF", "rgb(var(--pen))"], image: ["IMG", "#b7791f"], doc: ["DOC", "rgb(var(--ballpoint))"], video: ["VID", "#7c3aed"], slides: ["PPT", "#ea580c"], link: ["URL", "rgb(var(--leaf))"], other: ["FILE", "rgb(var(--ink-soft))"] };
 
 export default function FileIcon({ kind = "other", size = 40 }) {
   const [label, color] = LABELS[kind] || LABELS.other;

@@ -9,11 +9,12 @@ Your class's shared notes, textbooks and study material, organised by subject 鈫
 - In-app viewer, search (including text the AI read inside files), favourites, recently opened
 - Upvotes with a "best notes" pick per chapter, comments, and sticky-note requests
 - Admin panel: review queue, users (ban / roles / remove), storage and activity stats, classes and invite links, folder templates
+- My files: a private place for each person to upload and organise their own material
 - Profile and progress pages; textbook chapter picker
 - Appearance settings: colours, font, text size, spacing, movement
 - Admins can promote others and approve new people
 
-Updating an existing site: run `supabase/migrations/005_accounts.sql` first (see [SECURITY.md](SECURITY.md)).
+Updating an existing site: run the newest files in `supabase/migrations/` first, in number order (see [SECURITY.md](SECURITY.md)).
 
 Stack: Next.js 15 路 Supabase (Postgres + Google auth) 路 Google Drive API 路 Gemini 路 Tailwind CSS.
 

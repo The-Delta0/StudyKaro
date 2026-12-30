@@ -20,7 +20,7 @@ export default async function ClassesPage() {
   return (
     <Page user={user}>
       <h1 className="text-3xl sm:text-4xl">All classes</h1>
-      <p className="mt-2 text-ink-soft">Every class from KG to Class 12. Pick one to see its subjects and chapters.</p>
+      <p className="mt-2 text-ink-soft">Every class from KG to Class 12. Pick one to see the chapters, notes, worksheets and tests your teachers have added.</p>
       {STAGES.map(([stage, grades], si) => {
         const list = (classes || []).filter((c) => grades.includes(c.grade));
         if (!list.length) return null;
