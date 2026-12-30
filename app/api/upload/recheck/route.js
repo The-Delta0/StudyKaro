@@ -9,7 +9,7 @@ export const maxDuration = 60;
 // "Ask the AI again" — for files whose check failed because the AI was busy.
 export async function POST(request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  if (!user || (user.banned && !user.isAdmin)) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
   const { fileId } = await request.json();
   const { data: file } = await db().from("files").select("*").eq("id", fileId).maybeSingle();
   if (!file || !file.drive_file_id || file.status !== "pending") return NextResponse.json({ error: "Nothing to re-check." }, { status: 404 });

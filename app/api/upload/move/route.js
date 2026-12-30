@@ -6,7 +6,7 @@ import { db } from "@/lib/supabase/server";
 
 export async function POST(request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  if (!user || (user.banned && !user.isAdmin)) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
   const { fileId, folderId } = await request.json();
   const { data: file } = await db().from("files").select("id, space_id, folder_id, uploader_id").eq("id", fileId).maybeSingle();
   if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });

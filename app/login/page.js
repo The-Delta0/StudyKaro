@@ -2,10 +2,13 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
+import { safeNext } from "@/lib/safe-next";
 import GoogleButton from "./GoogleButton";
 
 export default async function LoginPage({ searchParams }) {
-  const { next = "/", error } = await searchParams;
+  const params = await searchParams;
+  const next = safeNext(params.next);
+  const { error } = params;
   const user = await getUser();
   if (user) redirect(next);
   return (

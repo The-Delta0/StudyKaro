@@ -8,7 +8,7 @@ export const maxDuration = 60;
 
 export async function POST(request) {
   const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+  if (!user || (user.banned && !user.isAdmin)) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
 
   const { fileId, driveFileId, autoType } = await request.json();
   const { data: file } = await db().from("files").select("*, spaces(drive_folder_id)").eq("id", fileId).maybeSingle();
