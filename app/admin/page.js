@@ -69,12 +69,12 @@ export default async function AdminOverview() {
           <div className="mt-4 flex h-40 items-end gap-1.5">
             {days.map((d) => (
               <div key={d.key} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${d.label}: ${d.count}`}>
-                <span className="text-[10px] text-ink-soft">{d.count || ""}</span>
+                <span className="text-[0.625rem] text-ink-soft">{d.count || ""}</span>
                 <div className="w-full rounded-t-md bg-ink/80" style={{ height: `${(d.count / peak) * 100}%`, minHeight: d.count ? 4 : 1 }} />
               </div>
             ))}
           </div>
-          <div className="mt-1 flex justify-between text-[10px] text-ink-soft">
+          <div className="mt-1 flex justify-between text-[0.625rem] text-ink-soft">
             <span>{days[0].label}</span>
             <span>Today</span>
           </div>

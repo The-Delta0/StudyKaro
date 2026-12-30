@@ -312,7 +312,7 @@ export async function adminUpdateUser(formData) {
   }
   if (action === "remove") await db().from("memberships").delete().eq("user_id", userId).eq("space_id", formData.get("spaceId"));
   if (action === "make-teacher" || action === "make-student") {
-    await db().from("profiles").update({ role: action === "make-teacher" ? "teacher" : "student", teacher_request: null, teacher_requested_at: null }).eq("id", userId);
+    await db().from("profiles").update({ role: action === "make-teacher" ? "teacher" : "student", teacher_request: null, teacher_requested_at: null }).eq("id", userId).neq("role", "admin");
   }
   if (action === "decline-teacher") await db().from("profiles").update({ teacher_request: null, teacher_requested_at: null }).eq("id", userId);
   revalidatePath("/admin", "layout");
